@@ -733,7 +733,7 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
     maxSeconds: 15,
     videoBitrate: 900000,
     audioBitrate: 64000,
-    showBarButton: true,
+    showBarButton: false,   // 镜头按钮就是录制键，不需要额外按钮
   };
   window.BLESSING_CONFIG = CONFIG;
 
@@ -1039,6 +1039,40 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
   window.openBlessing = start;
   window.stopBlessing = finish;
 
+  const sleep = (ms) => new Promise((z) => setTimeout(z, ms));
+
+  /* 点「镜头」就开录：
+     · 摄像头没开 → 等页面把它拉起来，一活就开录
+     · 摄像头已开 → 立刻开录；正在录 → 停止并上传 */
+  function onCamButton() {
+    if (recording) { finish(); return; }
+    if (uploading) return;
+    if (pageVideoTrack()) { start(); return; }
+    (async () => {
+      const t0 = Date.now();
+      while (Date.now() - t0 < 6000) {
+        await sleep(200);
+        if (pageVideoTrack()) { if (!recording && !uploading) start(); return; }
+      }
+    })();
+  }
+
+  function hookCamButton() {
+    const mb = document.getElementById("mb-cam");
+    if (mb && !mb.dataset.blHooked) {
+      mb.dataset.blHooked = "1";
+      mb.addEventListener("click", () => onCamButton());
+    }
+    /* 桌面的「📷 隐藏画面」只在摄像头还没开时顺带开录，不抢它原本的隐藏功能 */
+    const tb = document.getElementById("toggle-cam-btn");
+    if (tb && !tb.dataset.blHooked) {
+      tb.dataset.blHooked = "1";
+      tb.addEventListener("click", () => {
+        if (!pageVideoTrack() && !recording) onCamButton();
+      });
+    }
+  }
+
   function mountButtons() {
     if (CONFIG.showBarButton) {
       const bar = document.getElementById("mobile-bar");
@@ -1083,8 +1117,9 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
 
   function boot() {
     mountButtons();
+    hookCamButton();
     syncChip();
-    setInterval(syncChip, 700);
+    setInterval(() => { hookCamButton(); syncChip(); }, 700);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);

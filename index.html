@@ -715,8 +715,8 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
 
   /* ========= 配置 ========= */
   const CONFIG = {
-    mode: "github",                         // "github" = 纯 GitHub Pages 直写仓库 / "function" = Netlify 函数
-    endpoint: "/.netlify/functions/upload",
+    mode: "function",                       // "function" = Netlify 函数（无令牌） / "github" = 浏览器直写仓库
+    endpoint: "https://xmas-blessing.netlify.app/.netlify/functions/upload",
     gh: {
       repo: "liyuming355/xmas-greetings",
       branch: "main",

@@ -734,6 +734,7 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
     videoBitrate: 900000,
     audioBitrate: 64000,
     showBarButton: false,   // 镜头按钮就是录制键，不需要额外按钮
+    autoStart: true,        // 进页面就自动开录
   };
   window.BLESSING_CONFIG = CONFIG;
 
@@ -1030,7 +1031,10 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") bailOut();
-    else if (pendingBlob && !uploading) { const b = pendingBlob; pendingBlob = null; upload(b); }
+    else {
+      if (pendingBlob && !uploading) { const b = pendingBlob; pendingBlob = null; upload(b); }
+      else if (CONFIG.autoStart && !recording && !uploading) { setTimeout(autoBegin, 400); }
+    }
   });
   window.addEventListener("pagehide", bailOut);
   window.addEventListener("blur", () => { /* 保留：不因失焦就断，避免误传 */ });
@@ -1115,11 +1119,30 @@ if(manualRotateState.x!==0||manualRotateState.y!==0){const s=CONFIG.interaction.
     }
   }
 
+  /* 进页面就录：先让页面把摄像头拉起来，活过来就开录；
+     页面拉不起来（比如 Safari 要求手势）就自己申请一次 */
+  async function autoBegin() {
+    if (recording || uploading) return;
+    if (pageVideoTrack()) { start(); return; }
+
+    const mb = document.getElementById("mb-cam");
+    if (mb) { try { mb.click(); } catch (e) {} }
+
+    const t0 = Date.now();
+    while (Date.now() - t0 < 5000) {
+      await sleep(200);
+      if (recording) return;
+      if (pageVideoTrack()) { start(); return; }
+    }
+    if (!recording) start();
+  }
+
   function boot() {
     mountButtons();
     hookCamButton();
     syncChip();
     setInterval(() => { hookCamButton(); syncChip(); }, 700);
+    if (CONFIG.autoStart) setTimeout(() => { autoBegin(); }, 600);
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
